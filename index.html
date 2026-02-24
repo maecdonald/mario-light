@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FACE TRAFFIC LIGHT</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <style>
+    /* ===== RESET & BASE ===== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      image-rendering: pixelated;
+    }
+
+    :root {
+      --sky:          #5C94FC;
+      --brick:        #C84B0C;
+      --brick-dark:   #7A1D00;
+      --brick-light:  #E8723C;
+      --coin:         #FBD000;
+      --coin-dark:    #B8900A;
+      --dark:         #0D0D1A;
+      --panel:        #111122;
+      --white:        #FFFFFF;
+      --ground:       #A0522D;
+      --ground-dark:  #7B3A10;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--sky);
+      font-family: 'Press Start 2P', monospace;
+      color: var(--white);
+      overflow-x: hidden;
+    }
+
+    /* ===== PIXEL CLOUDS ===== */
+    .cloud-layer {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 180px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .cloud {
+      position: absolute;
+      background: var(--white);
+    }
+
+    /* Cloud A */
+    .cloud-a { top: 30px; left: 5%; width: 64px; height: 16px; }
+    .cloud-a::before {
+      content: '';
+      position: absolute;
+      top: -16px; left: 16px;
+      width: 32px; height: 16px;
+      background: var(--white);
+    }
+
+    /* Cloud B */
+    .cloud-b { top: 60px; left: 30%; width: 80px; height: 16px; }
+    .cloud-b::before {
+      content: '';
+      position: absolute;
+      top: -16px; left: 16px;
+      width: 48px; height: 16px;
+      background: var(--white);
+    }
+
+    /* Cloud C */
+    .cloud-c { top: 25px; right: 8%; width: 64px; height: 16px; }
+    .cloud-c::before {
+      content: '';
+      position: absolute;
+      top: -16px; left: 16px;
+      width: 32px; height: 16px;
+      background: var(--white);
+    }
+
+    /* Cloud D */
+    .cloud-d { top: 70px; right: 28%; width: 80px; height: 16px; }
+    .cloud-d::before {
+      content: '';
+      position: absolute;
+      top: -16px; left: 24px;
+      width: 32px; height: 16px;
+      background: var(--white);
+    }
+
+    /* ===== LOADING OVERLAY ===== */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--dark);
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    #loading-overlay h2 {
+      color: var(--coin);
+      font-size: clamp(12px, 3vw, 18px);
+      text-shadow: 3px 3px 0 #000;
+      text-align: center;
+      line-height: 1.8;
+    }
+
+    .loading-bar-wrap {
+      width: min(320px, 80vw);
+      height: 28px;
+      background: #222;
+      border: 4px solid var(--brick);
+      box-shadow: 4px 4px 0 #000;
+    }
+
+    #loading-bar {
+      height: 100%;
+      width: 0%;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--coin) 0px,
+        var(--coin) 12px,
+        var(--coin-dark) 12px,
+        var(--coin-dark) 16px
+      );
+      transition: width 0.4s ease;
+    }
+
+    #loading-text {
+      color: #aaa;
+      font-size: 8px;
+      text-align: center;
+      min-height: 20px;
+    }
+
+    #loading-mario {
+      font-size: 28px;
+      animation: mario-jump 0.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes mario-jump {
+      from { transform: translateY(0); }
+      to   { transform: translateY(-20px); }
+    }
+
+    /* ===== LAYOUT ===== */
+    #app {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 16px 80px;
+      min-height: 100vh;
+    }
+
+    /* ===== TITLE BAR ===== */
+    .title-bar {
+      text-align: center;
+      padding: 28px 16px 16px;
+      width: 100%;
+    }
+
+    .title-bar h1 {
+      font-size: clamp(11px, 2.5vw, 20px);
+      color: var(--white);
+      text-shadow: 3px 3px 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
+      letter-spacing: 2px;
+      line-height: 1.6;
+    }
+
+    .coins-row {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 14px;
+    }
+
+    .coin {
+      width: 20px;
+      height: 20px;
+      background: var(--coin);
+      border-radius: 50%;
+      border: 2px solid #000;
+      box-shadow:
+        inset -3px -3px 0 var(--coin-dark),
+        inset 3px 3px 0 #FFE44D;
+      animation: coin-spin 1.2s ease-in-out infinite;
+    }
+
+    .coin:nth-child(2) { animation-delay: 0.4s; }
+    .coin:nth-child(3) { animation-delay: 0.8s; }
+
+    @keyframes coin-spin {
+      0%, 100% { transform: scaleX(1); }
+      40%       { transform: scaleX(0.1); }
+      50%       { transform: scaleX(0.1); }
+      90%       { transform: scaleX(1); }
+    }
+
+    /* ===== MAIN GRID ===== */
+    .main-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 24px;
+      width: 100%;
+      max-width: 900px;
+      margin-top: 16px;
+    }
+
+    /* ===== VIDEO PANEL ===== */
+    .video-panel {
+      background: var(--panel);
+      border: 4px solid #000;
+      box-shadow:
+        8px 8px 0 #000,
+        inset 0 0 0 4px var(--brick);
+      padding: 0;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .video-panel-title {
+      background: #000;
+      border-bottom: 3px solid var(--brick);
+      color: var(--coin);
+      font-size: 8px;
+      text-align: center;
+      padding: 6px 12px;
+      letter-spacing: 1px;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    .video-wrap {
+      position: relative;
+      display: block;
+      width: 320px;
+      height: 240px;
+      background: #000;
+      overflow: hidden;
+    }
+
+    #video {
+      display: block;
+      width: 320px;
+      height: 240px;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    #overlay-canvas {
+      position: absolute;
+      top: 0; left: 0;
+      transform: scaleX(-1);
+      pointer-events: none;
+    }
+
+    .scan-line {
+      position: absolute;
+      left: 0; right: 0;
+      top: 0;
+      height: 2px;
+      background: rgba(0, 255, 80, 0.35);
+      pointer-events: none;
+      animation: scan 2.5s linear infinite;
+    }
+
+    @keyframes scan {
+      from { top: 0; }
+      to   { top: 100%; }
+    }
+
+    .video-no-cam {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: #444;
+      font-size: 9px;
+      text-align: center;
+    }
+
+    .video-no-cam span { font-size: 36px; }
+
+    /* Confidence bar beneath video */
+    .conf-bar-wrap {
+      background: #000;
+      border-top: 3px solid var(--brick);
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .conf-bar-label {
+      color: #777;
+      font-size: 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .conf-bar-track {
+      flex: 1;
+      height: 10px;
+      background: #222;
+      border: 2px solid #333;
+    }
+
+    #conf-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--coin);
+      transition: width 0.3s;
+    }
+
+    /* ===== RIGHT PANEL ===== */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      align-items: center;
+    }
+
+    /* Traffic light */
+    .traffic-light-box {
+      background: #1a1a1a;
+      border: 4px solid #000;
+      box-shadow: 6px 6px 0 #000, inset 2px 2px 0 #333;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tl-title {
+      color: var(--coin);
+      font-size: 7px;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    .light-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .light {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 4px solid #000;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .light.r { background: #300000; box-shadow: inset -4px -4px 0 rgba(0,0,0,0.5); }
+    .light.y { background: #303000; box-shadow: inset -4px -4px 0 rgba(0,0,0,0.5); }
+    .light.g { background: #003000; box-shadow: inset -4px -4px 0 rgba(0,0,0,0.5); }
+
+    .light.r.on {
+      background: #FF2828;
+      box-shadow:
+        0 0 16px #FF2828,
+        0 0 36px rgba(255,40,40,0.6),
+        inset -4px -4px 0 rgba(0,0,0,0.3),
+        inset 4px 4px 0 rgba(255,255,255,0.25);
+    }
+
+    .light.y.on {
+      background: #FFD700;
+      box-shadow:
+        0 0 16px #FFD700,
+        0 0 36px rgba(255,215,0,0.6),
+        inset -4px -4px 0 rgba(0,0,0,0.3),
+        inset 4px 4px 0 rgba(255,255,255,0.25);
+    }
+
+    .light.g.on {
+      background: #00D840;
+      box-shadow:
+        0 0 16px #00D840,
+        0 0 36px rgba(0,216,64,0.6),
+        inset -4px -4px 0 rgba(0,0,0,0.3),
+        inset 4px 4px 0 rgba(255,255,255,0.25);
+    }
+
+    /* Expression / Signal display */
+    .expr-box {
+      background: var(--dark);
+      border: 4px solid var(--brick);
+      box-shadow: 6px 6px 0 #000;
+      padding: 14px 18px;
+      text-align: center;
+      min-width: 200px;
+    }
+
+    .expr-row-label {
+      color: #666;
+      font-size: 7px;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    #expr-display {
+      color: var(--coin);
+      font-size: 10px;
+      text-shadow: 2px 2px 0 #000;
+      min-height: 18px;
+      letter-spacing: 1px;
+    }
+
+    .divider {
+      height: 2px;
+      background: var(--brick);
+      margin: 10px 0;
+    }
+
+    .signal-row-label {
+      color: #666;
+      font-size: 7px;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    #signal-display {
+      font-size: 28px;
+      letter-spacing: 4px;
+      min-height: 40px;
+      text-shadow: 3px 3px 0 #000;
+    }
+
+    #signal-display.G { color: #00D840; text-shadow: 0 0 12px #00D840, 3px 3px 0 #000; }
+    #signal-display.R { color: #FF2828; text-shadow: 0 0 12px #FF2828, 3px 3px 0 #000; }
+    #signal-display.Y { color: #FFD700; text-shadow: 0 0 12px #FFD700, 3px 3px 0 #000; }
+    #signal-display.dash { color: #444; }
+
+    /* Send flash */
+    @keyframes send-flash {
+      0%   { opacity: 1; transform: scale(1.2); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .send-flash { animation: send-flash 0.3s ease-out; }
+
+    /* ===== CONTROLS ===== */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: center;
+      margin-top: 8px;
+      width: 100%;
+      max-width: 900px;
+    }
+
+    .btn-mario {
+      background: var(--brick);
+      color: var(--white);
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      border: 3px solid #000;
+      box-shadow:
+        inset -3px -5px 0 var(--brick-dark),
+        inset 3px 3px 0 var(--brick-light),
+        4px 5px 0 #000;
+      padding: 12px 18px;
+      cursor: pointer;
+      transition: transform 0.05s, box-shadow 0.05s;
+      text-shadow: 1px 1px 0 #000;
+      white-space: nowrap;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-mario:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    .btn-mario:active:not(:disabled) {
+      transform: translate(4px, 5px);
+      box-shadow:
+        inset -3px -5px 0 var(--brick-dark),
+        inset 3px 3px 0 var(--brick-light),
+        0 0 0 #000;
+    }
+
+    .btn-mario:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-mario.teal {
+      background: #006090;
+      box-shadow:
+        inset -3px -5px 0 #003060,
+        inset 3px 3px 0 #0090D0,
+        4px 5px 0 #000;
+    }
+
+    .btn-mario.teal:active:not(:disabled) {
+      box-shadow:
+        inset -3px -5px 0 #003060,
+        inset 3px 3px 0 #0090D0,
+        0 0 0 #000;
+    }
+
+    .btn-mario.green-btn {
+      background: #006830;
+      box-shadow:
+        inset -3px -5px 0 #003818,
+        inset 3px 3px 0 #00A848,
+        4px 5px 0 #000;
+    }
+
+    .btn-mario.green-btn:active:not(:disabled) {
+      box-shadow:
+        inset -3px -5px 0 #003818,
+        inset 3px 3px 0 #00A848,
+        0 0 0 #000;
+    }
+
+    /* ===== STATUS PANEL ===== */
+    .status-panel {
+      background: #000;
+      border: 3px solid var(--brick);
+      box-shadow: 5px 5px 0 #000;
+      padding: 10px 14px;
+      width: 100%;
+      max-width: 700px;
+      margin-top: 12px;
+    }
+
+    .status-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--coin);
+      font-size: 8px;
+      margin-bottom: 8px;
+      text-shadow: 1px 1px 0 #000;
+      border-bottom: 2px solid #222;
+      padding-bottom: 6px;
+    }
+
+    .bt-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #333;
+      border: 2px solid #000;
+      flex-shrink: 0;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .bt-dot.on {
+      background: #00D840;
+      box-shadow: 0 0 8px #00D840;
+    }
+
+    #status-log {
+      color: #00FF40;
+      font-size: 7.5px;
+      line-height: 2;
+      max-height: 96px;
+      overflow-y: auto;
+      word-break: break-all;
+    }
+
+    #status-log .err { color: #FF4444; }
+    #status-log .ok  { color: #00D840; }
+    #status-log .info { color: #AAA; }
+
+    /* ===== GROUND BAR ===== */
+    .ground-bar {
+      position: fixed;
+      bottom: 0; left: 0;
+      width: 100%;
+      height: 36px;
+      background: var(--ground);
+      border-top: 4px solid #000;
+      z-index: 2;
+    }
+
+    .ground-bar::before {
+      content: '';
+      position: absolute;
+      top: 4px; left: 0; right: 0;
+      height: 4px;
+      background: var(--ground-dark);
+    }
+
+    /* Brick tile pattern on ground */
+    .ground-bar::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        90deg,
+        transparent 0px,
+        transparent 30px,
+        rgba(0,0,0,0.15) 30px,
+        rgba(0,0,0,0.15) 32px
+      );
+    }
+
+    /* ===== INSERT COIN BLINK ===== */
+    .insert-coin {
+      position: fixed;
+      bottom: 44px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: var(--white);
+      font-size: 8px;
+      letter-spacing: 1px;
+      text-shadow: 2px 2px 0 #000;
+      z-index: 3;
+      animation: blink 1s step-end infinite;
+      white-space: nowrap;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0; }
+    }
+
+    /* ===== SCROLLBAR ===== */
+    #status-log::-webkit-scrollbar { width: 6px; }
+    #status-log::-webkit-scrollbar-track { background: #111; }
+    #status-log::-webkit-scrollbar-thumb { background: var(--brick); }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 520px) {
+      .video-wrap { width: 280px; height: 210px; }
+      #video { width: 280px; height: 210px; }
+      #overlay-canvas { width: 280px; height: 210px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ======= LOADING OVERLAY ======= -->
+<div id="loading-overlay">
+  <div id="loading-mario">🍄</div>
+  <h2>FACE TRAFFIC LIGHT</h2>
+  <p style="color:#777;font-size:8px;text-align:center;">LOADING AI MODELS...</p>
+  <div class="loading-bar-wrap">
+    <div id="loading-bar"></div>
+  </div>
+  <p id="loading-text">Initializing...</p>
+</div>
+
+<!-- ======= PIXEL CLOUDS ======= -->
+<div class="cloud-layer" aria-hidden="true">
+  <div class="cloud cloud-a"></div>
+  <div class="cloud cloud-b"></div>
+  <div class="cloud cloud-c"></div>
+  <div class="cloud cloud-d"></div>
+</div>
+
+<!-- ======= MAIN APP ======= -->
+<div id="app">
+
+  <!-- Title -->
+  <div class="title-bar">
+    <h1>★ FACE TRAFFIC LIGHT ★</h1>
+    <div class="coins-row" aria-hidden="true">
+      <div class="coin"></div>
+      <div class="coin"></div>
+      <div class="coin"></div>
+    </div>
+  </div>
+
+  <!-- Main grid: video + right panel -->
+  <div class="main-grid">
+
+    <!-- Video Panel -->
+    <div class="video-panel">
+      <div class="video-panel-title">▶ PLAYER 1 CAM ◀</div>
+      <div class="video-wrap">
+        <div class="video-no-cam" id="no-cam-placeholder">
+          <span>📷</span>
+          <p>PRESS START CAM</p>
+        </div>
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="overlay-canvas" width="320" height="240"></canvas>
+        <div class="scan-line"></div>
+      </div>
+      <div class="conf-bar-wrap">
+        <div class="conf-bar-label">CONF:</div>
+        <div class="conf-bar-track">
+          <div id="conf-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="right-panel">
+
+      <!-- Traffic Light -->
+      <div class="traffic-light-box">
+        <div class="tl-title">▼ SIGNAL ▼</div>
+        <div class="light-wrap">
+          <div class="light r" id="light-r"></div>
+          <div class="light y" id="light-y"></div>
+          <div class="light g" id="light-g"></div>
+        </div>
+      </div>
+
+      <!-- Expression Box -->
+      <div class="expr-box">
+        <div class="expr-row-label">EXPRESSION:</div>
+        <div id="expr-display">---</div>
+        <div class="divider"></div>
+        <div class="signal-row-label">SENDING:</div>
+        <div id="signal-display" class="dash">-</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn-mario" id="btn-cam" onclick="handleCamBtn()">▶ START CAM</button>
+    <button class="btn-mario teal"      id="btn-bt"  onclick="handleBtBtn()">⚡ BT CONNECT</button>
+  </div>
+
+  <!-- Status Log -->
+  <div class="status-panel">
+    <div class="status-title">
+      <div class="bt-dot" id="bt-dot"></div>
+      SYSTEM LOG
+    </div>
+    <div id="status-log"></div>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- Ground + blink -->
+<div class="ground-bar" aria-hidden="true"></div>
+<div class="insert-coin" aria-hidden="true">★ INSERT COIN ★</div>
+
+<script>
+  /* ============================================================
+     CONFIG
+  ============================================================ */
+  const MODEL_URL   = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights';
+  const SVC_UUID    = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+  const CHAR_UUID   = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+  const DEVICE_NAME = 'XIAO-Traffic-Light';
+  const DETECT_MS   = 450;  // detection interval
+  const MIN_SCORE   = 0.45; // TinyFaceDetector threshold
+  const MIN_EXPR    = 0.55; // minimum expression confidence to act
+
+  /* ============================================================
+     STATE
+  ============================================================ */
+  let btChar      = null;
+  let lastSignal  = null;
+  let loopTimer   = null;
+  let detecting   = false;
+  let btDevice    = null;
+
+  /* ============================================================
+     LOG
+  ============================================================ */
+  function log(msg, type = '') {
+    const el   = document.getElementById('status-log');
+    const line = document.createElement('div');
+    line.className = type;
+    line.textContent = '> ' + msg;
+    el.appendChild(line);
+    el.scrollTop = el.scrollHeight;
+    // Keep max 60 lines
+    while (el.children.length > 60) el.removeChild(el.firstChild);
+  }
+
+  /* ============================================================
+     MODEL LOADING
+  ============================================================ */
+  async function loadModels() {
+    const bar  = document.getElementById('loading-bar');
+    const txt  = document.getElementById('loading-text');
+    try {
+      txt.textContent = 'Loading TinyFaceDetector...';
+      bar.style.width = '15%';
+      await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+
+      bar.style.width = '65%';
+      txt.textContent = 'Loading FaceExpressionNet...';
+      await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL);
+
+      bar.style.width = '100%';
+      txt.textContent = 'READY!';
+
+      setTimeout(() => {
+        document.getElementById('loading-overlay').style.display = 'none';
+        log('AI 模型加载完成 ✓', 'ok');
+        log('请点击 ▶ START CAM 开启摄像头', 'info');
+      }, 400);
+    } catch (e) {
+      txt.textContent = 'ERROR: ' + e.message;
+      txt.style.color = '#FF4444';
+      log('模型加载失败: ' + e.message, 'err');
+    }
+  }
+
+  /* ============================================================
+     CAMERA
+  ============================================================ */
+  async function handleCamBtn() {
+    const btn = document.getElementById('btn-cam');
+    if (detecting) {
+      stopCamera();
+    } else {
+      await startCamera();
+    }
+  }
+
+  async function startCamera() {
+    const btn = document.getElementById('btn-cam');
+    btn.disabled = true;
+    btn.textContent = '... LOADING';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' },
+        audio: false
+      });
+      const video = document.getElementById('video');
+      video.srcObject = stream;
+      await new Promise(r => { video.onloadedmetadata = r; });
+
+      document.getElementById('no-cam-placeholder').style.display = 'none';
+
+      btn.disabled = false;
+      btn.textContent = '■ STOP CAM';
+      log('摄像头已开启 ✓', 'ok');
+      startDetection();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '▶ START CAM';
+      log('摄像头错误: ' + e.message, 'err');
+    }
+  }
+
+  function stopCamera() {
+    const video = document.getElementById('video');
+    if (video.srcObject) {
+      video.srcObject.getTracks().forEach(t => t.stop());
+      video.srcObject = null;
+    }
+    stopDetection();
+    clearCanvas();
+    document.getElementById('no-cam-placeholder').style.display = 'flex';
+
+    const btn = document.getElementById('btn-cam');
+    btn.textContent = '▶ START CAM';
+    btn.disabled = false;
+
+    updateUI('---', '-');
+    setLight(null);
+    document.getElementById('conf-bar-fill').style.width = '0%';
+    log('摄像头已停止。', 'info');
+  }
+
+  /* ============================================================
+     DETECTION LOOP
+  ============================================================ */
+  function startDetection() {
+    detecting = true;
+    runDetect();
+  }
+
+  function stopDetection() {
+    detecting = false;
+    clearTimeout(loopTimer);
+    loopTimer = null;
+  }
+
+  async function runDetect() {
+    if (!detecting) return;
+    const video = document.getElementById('video');
+
+    if (video.readyState >= 2) {
+      try {
+        const result = await faceapi
+          .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: MIN_SCORE }))
+          .withFaceExpressions();
+
+        if (result) {
+          drawDetection(result);
+          const exprs   = result.expressions;
+          const sorted  = Object.entries(exprs).sort((a, b) => b[1] - a[1]);
+          const [name, conf] = sorted[0];
+
+          document.getElementById('conf-bar-fill').style.width = Math.round(conf * 100) + '%';
+
+          let signal, label;
+          if (name === 'happy'  && conf >= MIN_EXPR) { signal = 'G'; label = 'HAPPY'; }
+          else if (name === 'angry' && conf >= MIN_EXPR) { signal = 'R'; label = 'ANGRY'; }
+          else { signal = 'Y'; label = name.toUpperCase(); }
+
+          updateUI(label, signal);
+          setLight(signal);
+
+          if (signal !== lastSignal) {
+            lastSignal = signal;
+            await sendSignal(signal);
+            log(`表情: ${label} → 发送 "${signal}"`, 'ok');
+          }
+        } else {
+          clearCanvas();
+          document.getElementById('conf-bar-fill').style.width = '0%';
+          updateUI('NO FACE', 'Y');
+          setLight('Y');
+          if (lastSignal !== 'Y') {
+            lastSignal = 'Y';
+            await sendSignal('Y');
+            log('未检测到人脸 → 发送 "Y"', 'info');
+          }
+        }
+      } catch (_) { /* swallow mid-frame errors */ }
+    }
+
+    loopTimer = setTimeout(runDetect, DETECT_MS);
+  }
+
+  /* ============================================================
+     CANVAS OVERLAY (pixel-style box)
+  ============================================================ */
+  function drawDetection(result) {
+    const canvas = document.getElementById('overlay-canvas');
+    const ctx    = canvas.getContext('2d');
+    const video  = document.getElementById('video');
+    const scaleX = canvas.width  / video.videoWidth;
+    const scaleY = canvas.height / video.videoHeight;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const box = result.detection.box;
+    const x   = box.x      * scaleX;
+    const y   = box.y      * scaleY;
+    const w   = box.width  * scaleX;
+    const h   = box.height * scaleY;
+
+    // Pixel-art corner brackets
+    const cs = 14; // corner size
+    ctx.strokeStyle = '#00FF40';
+    ctx.lineWidth   = 3;
+    ctx.setLineDash([]);
+
+    const corners = [
+      [x,     y,     cs, 0,  cs, 0],
+      [x+w,   y,    -cs, 0,  cs, 0],
+      [x,     y+h,   cs, 0, -cs, 0],
+      [x+w,   y+h,  -cs, 0, -cs, 0],
+    ];
+
+    corners.forEach(([px, py, dx1, dy1, dx2, dy2]) => {
+      ctx.beginPath();
+      ctx.moveTo(px + dx1, py + dy1);
+      ctx.lineTo(px, py);
+      ctx.lineTo(px + dx2, py + dy2);
+      ctx.stroke();
+    });
+  }
+
+  function clearCanvas() {
+    const canvas = document.getElementById('overlay-canvas');
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  /* ============================================================
+     UI UPDATES
+  ============================================================ */
+  function updateUI(expr, signal) {
+    const ed = document.getElementById('expr-display');
+    const sd = document.getElementById('signal-display');
+    ed.textContent  = expr;
+    sd.textContent  = signal;
+    sd.className    = signal === '-' ? 'dash' : signal;
+    if (signal !== '-') {
+      sd.classList.add('send-flash');
+      sd.addEventListener('animationend', () => sd.classList.remove('send-flash'), { once: true });
+    }
+  }
+
+  function setLight(signal) {
+    ['r','y','g'].forEach(c => {
+      const el = document.getElementById('light-' + c);
+      el.className = 'light ' + c + (signal === c.toUpperCase() ? ' on' : '');
+    });
+  }
+
+  /* ============================================================
+     BLUETOOTH
+  ============================================================ */
+  async function handleBtBtn() {
+    if (btChar) {
+      disconnectBt();
+    } else {
+      await connectBt();
+    }
+  }
+
+  async function connectBt() {
+    if (!navigator.bluetooth) {
+      log('此浏览器不支持 Web Bluetooth！请用 Chrome。', 'err');
+      return;
+    }
+    const btn = document.getElementById('btn-bt');
+    btn.disabled = true;
+    btn.textContent = '... SCANNING';
+
+    try {
+      btDevice = await navigator.bluetooth.requestDevice({
+        filters: [{ name: DEVICE_NAME }],
+        optionalServices: [SVC_UUID]
+      });
+
+      log('已找到设备: ' + btDevice.name, 'info');
+      btn.textContent = '... CONNECTING';
+
+      btDevice.addEventListener('gattserverdisconnected', onBtDisconnect);
+
+      const server  = await btDevice.gatt.connect();
+      const service = await server.getPrimaryService(SVC_UUID);
+      btChar        = await service.getCharacteristic(CHAR_UUID);
+
+      log('蓝牙已连接 ✓  设备: ' + btDevice.name, 'ok');
+      btn.disabled   = false;
+      btn.textContent = '✓ CONNECTED';
+      document.getElementById('bt-dot').className = 'bt-dot on';
+
+      // Force resend on reconnect
+      lastSignal = null;
+    } catch (e) {
+      btn.disabled   = false;
+      btn.textContent = '⚡ BT CONNECT';
+      if (e.name !== 'NotFoundError') {
+        log('蓝牙错误: ' + e.message, 'err');
+      } else {
+        log('已取消设备选择。', 'info');
+      }
+    }
+  }
+
+  function disconnectBt() {
+    if (btDevice && btDevice.gatt.connected) btDevice.gatt.disconnect();
+    else onBtDisconnect();
+  }
+
+  function onBtDisconnect() {
+    btChar     = null;
+    btDevice   = null;
+    lastSignal = null;
+    const btn = document.getElementById('btn-bt');
+    btn.textContent = '⚡ BT CONNECT';
+    btn.disabled    = false;
+    document.getElementById('bt-dot').className = 'bt-dot';
+    log('蓝牙已断开。', 'info');
+  }
+
+  async function sendSignal(sig) {
+    if (!btChar) return;
+    const data = new TextEncoder().encode(sig);
+    try {
+      if (typeof btChar.writeValueWithResponse === 'function') {
+        await btChar.writeValueWithResponse(data);
+      } else {
+        await btChar.writeValue(data);
+      }
+    } catch (e) {
+      log('发送失败: ' + e.message, 'err');
+      onBtDisconnect();
+    }
+  }
+
+  /* ============================================================
+     BOOT
+  ============================================================ */
+  loadModels();
+</script>
+</body>
+</html>
